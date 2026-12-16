@@ -1,17 +1,19 @@
 
-
-
 #Implementing 5 data files into Rstudio
-student_data <- read.csv2("C:\\Users\\mensa\\Downloads\\predict+students+dropout+and+academic+success\\data.csv")
+library(readr)
+library(class)
+student_data <- read_delim("data/data.csv", 
+                           delim = ";", escape_double = FALSE, trim_ws = TRUE)
+View(student_data)
+getwd()
 
 
-
-# Checking the number of for Student data rows and columns.Data should show 1985 rows and 85 coloumns.Rows : Coloumns
+# Checking the number of for Student data rows and columns.Data should show 1985 rows and 85 columns.Rows : Columns
 print(" Rows : Columns")
 dim(student_data)
 summary(student_data)
 #checking if any columns are missing.Execution showed no missing values for each of the columns.
-colSums(is.na(student_data))
+sum(is.na(student_data))
 #data type check
 str(student_data)
 
@@ -30,13 +32,27 @@ summary(ages)
 par(mar= c (4,4,2,1))
 hist(ages,
      main = "Age Distribution",
-    xlab = "Age at Enrollment")
+    xlab = "Age at enrollment")
 
 #Grouped box plot between dropped out , graduated individuals  or enrolled.
 
 boxplot(ages~ Target,data = student_data,main ="Age Distrubution Given the Categories(Dropped out,Graduate,Enrolled)",
-xlab = "Categories","Enrolled","Dropout","Graduate",
+xlab = "Categories",
 ylab = "Range of Ages")
+
+#Introducing a binary model (Dropout vs Graduate) Needed to directly distinguish students who dropped out against students who graduated
+target <- student_data[["Target"]]
+binary_model <-subset(student_data,Target %in% c("Dropout","Graduate"))
+table(binary_model$Target)
+#Check the binary distribution as well as if there are any missing values 
+dim(binary_model)
+sum(is.na(binary_model))
+str(binary_model)
+
+#Mean ages at enrollment
+aggregate(binary_model$"Age at enrollment",
+          by = list(binary_model$"Target"),
+          FUN = mean)
 
 #Examining a second predictors :Tuition fees
 binary_tuition_fees<-binary_model[["Tuition fees up to date"]]
@@ -63,9 +79,10 @@ round(prop.table(displaced_binary_sum,1)*100,2)
 #Examining a fifth predictor :Course
 #Quantity of students in distinct courses in Dropouts against Graduates
 binary_model$"Course"<-as.factor(binary_model$"Course")
-course_binary_sum <- table(binary_model$"Course",binary_model$Target)
+
+
 # course codes
-str(levels(binary_model$"Course"))
+str( levels(binary_model$"Course"))
 #Found course key codes to course names in UCI underneath student-dropout-data file in the variables section.
 #converting course codes to readable names
 binary_model$"Course"<- factor(binary_model$"Course",
@@ -76,22 +93,229 @@ levels = c(33,171,8014,9003,9070,9085,9119,9130,9147,9238,9254,9500,9556,9670,97
             "Management (evening attendance)"))
 #Ran to check if course codes became their course names
 levels(binary_model$"Course")
+course_binary_sum <- table(binary_model$"Course",binary_model$Target)
 
-#Courses by academic outcomd
+round(prop.table(course_binary_sum,1)* 100 , 2)
+#Analyse sample size to evaluate dropouts and graduates in each course better
+rowSums(course_binary_sum)
+sum(is.na(binary_model$"Course"))
+#examine course -  graph here
+#Examining a sixth predictor :Educational special needs 
 
-#Introducing a binary model (Dropout vs Graduate) Needed to directly distinguish students who dropped out against students who graduated
-target <- student_data[["Target"]]
-binary_model <-subset(student_data,Target %in% c("Dropout","Graduate"))
-table(binary_model$Target)
-#Check the binary distribution as well as if there are any missing values 
-dim(binary_model)
-sum(is.na(binary_model))
+esneeds_binary_sum <- table(binary_model$"Educational special needs",binary_model$Target)
+
+#Implementing margin = 1 which tailors data to specified classification than comparing against the whole dataset.
+round(prop.table(esneeds_binary_sum,1)*100,2)
+
+#Comparing a seventh predictor :Admission Grade
+
+admission_grades<- binary_model$"Admission grade"
 
 
+aggregate(admission_grades,
+          by = list(binary_model$"Target"),
+          FUN = mean)
+
+boxplot(admission_grades~binary_model$"Target",
+main ="Admission Grade per Student Classification",
+xlab = "Student Classification",
+ylab = "Admission Grade" )
+summary(admission_grades)
+
+#Comparing an eigth predictor :Previous Qualification Grade
 
 
-      xlab = "Classification Model",
-      ylab = "Accuracy",
-      col = c("blue", "green"),
-      ylim = c(0, 1)
-    )
+prevq_grades<- binary_model$"Previous qualification (grade)"
+
+
+aggregate(prevq_grades,
+          by = list(binary_model$"Target"),
+          FUN = mean)
+
+boxplot(prevq_grades~binary_model$"Target",
+main ="Previous Qualification per Student Classification",
+xlab = "Student Classification",
+ylab = "Previous qualification (grade)" )
+summary(prevq_grades)
+
+colSums(is.na(binary_model))
+
+#Training split/test split-80%/20%
+
+train_index <- sample(1:nrow(binary_model),
+size = floor(0.8 *nrow(binary_model)))
+train_data<- binary_model[train_index, ]
+test_data<- binary_model[-train_index, ]
+
+dim(train_data) #There should be 2904 observations in the training split to make up 80 percent of the binary dataset
+dim(test_data) #There should be 726 observations in the test split to make up 20 percent of the binary dataset
+#An Introductory case study drew attention to the imbalances they experienced with this dataset so I have decided to check how the proportions in each class are distributed.
+round(prop.table(table(train_data$"Target")) * 100, 2)
+round(prop.table(table(test_data$"Target")) * 100, 2)
+#Proportions are fine
+#converting the rest of the categorical predictors below
+train_data$"Target"<- factor(train_data$"Target",
+                            levels = c("Graduate","Dropout") )
+test_data$"Target"<- factor(test_data$"Target",
+                               levels = c("Graduate","Dropout") )
+str(test_data$"Target")
+train_data$"Displaced"<- factor(train_data$"Displaced",
+                               levels = c(0,1) ,
+                               labels = c("No","Yes") )
+str(train_data$"Displaced")
+round(prop.table(table(train_data$"Displaced")) * 100, 2)
+
+round(prop.table(table(train_data$"Displaced",train_data$"Target")) * 100, 2)
+
+train_data$"Tuition fees up to date"<- factor(train_data$"Tuition fees up to date",
+                                levels = c(0,1) ,
+                                labels = c("No","Yes") )
+str(train_data$"Tuition fees up to date")
+
+round(prop.table(table(train_data$"Tuition fees up to date",train_data$"Target")) * 100, 2)
+
+train_data$"Educational special needs"<- factor(train_data$"Educational special needs",
+                                              levels = c(0,1) ,
+                                              labels = c("No","Yes") )
+str(train_data$"Educational special needs")
+
+round(prop.table(table(train_data$"Educational special needs",train_data$"Target")) * 100, 2)
+
+train_data$"Debtor"<- factor(train_data$"Debtor",
+                                                levels = c(0,1) ,
+                                                labels = c("No","Yes") )
+str(test_data$"Course")
+sum(is.na(test_data$"Course")) #Attempt to restore course values
+course_names<- c("Biofuel Production Technologies","Animation and Multimedia Design","Social Service (evening attendance)",
+                 "Agronomy","Communication Design","Veterinary Nursing", "Informatics Engineering","Equinculture","Management","Social Service",
+                 "Tourism","Nursing","Oral Hygiene","Advertising and Marketing Management","Journalism and Communication","Basic Education",
+                 "Management (evening attendance)")
+levels(train_data$Course) <- course_names
+levels(test_data$Course)<-course_names
+round(prop.table(table(train_data$"Debtor",train_data$"Target")) * 100 , 2)
+
+#Attempt to restore values for these four predictors
+train_data$"Debtor"<-binary_model$"Debtor"[train_index]
+train_data$"Displaced" <-binary_model$"Displaced"[train_index]
+train_data$"Tuition fees up to date"<-binary_model$"Tuition fees up to date"[train_index]
+train_data$"Educational special needs"<-binary_model$"Educational special needs"[train_index]
+
+test_data$"Debtor"<-binary_model$"Debtor"[-train_index]
+test_data$"Displaced"<-binary_model$"Displaced"[-train_index]
+test_data$"Tuition fees up to date"<-binary_model$"Tuition fees up to date"[-train_index]
+test_data$"Educational special needs"<-binary_model$"Educational special needs"[-train_index]
+ 
+str(train_data$"Course")
+#Attempt for restoration of course and 4 other predictors worked
+
+table(train_data$`Tuition fees up to date`, useNA = "always")
+
+columns<- c("Educational special needs","Tuition fees up to date","Displaced","Debtor")
+for (col in columns) {
+  train_data[[col]]<-factor(
+    train_data[[col]],
+    levels = c(0,1),
+    labels = c("No","Yes")
+  )
+
+
+test_data[[col]] <-factor(
+  test_data[[col]],
+  levels = c(0,1),
+  labels = c("No","Yes")
+)
+}
+train_data$Course <- factor(train_data$Course)
+test_data$Course <- factor(test_data$Course,
+levels = levels(train_data$Course))
+#setting random seed for reproducibility
+set.seed(200)       
+names(train_data)
+reg_model <- glm(`Target`~ `Age at enrollment` + `Debtor`+`Course`
+                 +`Tuition fees up to date` + `Educational special needs`
+                 + `Admission grade` + `Displaced` + `Previous qualification (grade)` ,
+                 data = train_data, family = binomial)
+
+table(train_data$`Debtor`, useNA = "always")
+  
+#creating a probability threshold of 0.5 
+student_probabilities <- predict(reg_model,
+                      newdata = test_data ,
+                      type = "response")
+head(student_probabilities)
+#I put Graduate first as i initialised it as my first factor level and binary holds the position of 0 whilst Dropouts holds 1 as I am focus on how likely a Student could Dropout given the conditioning of my predictors
+student_predictions <-ifelse(student_probabilities>=0.5,"Dropout","Graduate")
+#Predictions against Real Results
+student_matrix<-table(Predicted = student_predictions,
+      Actual = test_data[["Target"]])
+#ratio of right predictions
+reg_accuracy <- mean(student_predictions==test_data[["Target"]])
+
+levels(reg_model$model$Target)
+str(test_data$Target)                 
+reg_model$family
+reg_model$xlevels
+head(student_probabilities)
+head(student_predictions)
+
+#Knn model
+
+knn_equation <-~`Age at enrollment` + `Debtor` + `Tuition fees up to date` + `Educational special needs` + `Admission grade` + `Displaced` +
+ `Previous qualification (grade)` + `Course`
+knn_train <- model.matrix(knn_equation,data = train_data)[, -1 ,drop = FALSE]
+
+knn_test<- model.matrix(knn_equation,data = test_data)[, -1 ,drop = FALSE]
+dim(knn_train)
+dim(knn_test)
+
+train_sds[train_sds == 0] <- 1
+#To calculate the mean and s.d(Standard deviation) from training data
+train_means <- colMeans(knn_train)
+train_sds <- apply(knn_train,2,sd)
+
+knn_train <- scale(knn_train,center=train_means,scale = train_sds)
+knn_test <- scale(knn_test,center=train_means,scale = train_sds)
+
+# KNN classification using the 5 nearest 
+knn_predictions <- knn(
+  train = knn_train,
+  test = knn_test,
+  cl = as.factor(train_data[["Target"]]),
+  k = 5
+)
+
+knn_matrix <- table(
+  Actual = factor(test_data[["Target"]], levels = c("Graduate", "Dropout")),
+  Predicted = factor(knn_predictions, levels = c("Graduate", "Dropout"))
+)
+
+print(knn_matrix)
+
+# correct and incorrect predictions
+knn_tn <- knn_matrix["Graduate", "Graduate"]
+knn_fp <- knn_matrix["Dropout", "Graduate"]
+knn_fn <- knn_matrix["Graduate", "Dropout"]
+knn_tp <- knn_matrix["Dropout", "Dropout"]
+
+# accuracy of the KNN model
+knn_accuracy <- mean(knn_predictions == test_data[["Target"]])
+
+# Calculating precision
+knn_precision <- 
+  knn_tp / (knn_tp + knn_fp)
+
+# recall
+knn_recall <- 
+  knn_tp / (knn_tp + knn_fn)
+
+
+# F1 score
+knn_f1 <- 2 * knn_precision * knn_recall /
+    (knn_precision + knn_recall)
+
+# model performance results
+knn_accuracy
+knn_precision
+knn_recall
+knn_f1
+
