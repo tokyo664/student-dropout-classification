@@ -1,15 +1,22 @@
 
-#Implementing 5 data files into Rstudio
+#Packages
 library(readr)
 library(class)
+install.packages("keras3")
+library(keras3)
+
+keras3::install_keras(backend ="tensorflow")
+install.packages("reticulate")
+library(reticulate)
+reticulate::install_python("3.11")
+
 student_data <- read_delim("data/data.csv", 
                            delim = ";", escape_double = FALSE, trim_ws = TRUE)
 View(student_data)
 getwd()
 
 
-# Checking the number of for Student data rows and columns.Data should show 1985 rows and 85 columns.Rows : Columns
-print(" Rows : Columns")
+# Checking the number of for Student data rows and columns.Data should show 1985 rows and 85 columns.Rows : ColumnsS
 dim(student_data)
 summary(student_data)
 #checking if any columns are missing.Execution showed no missing values for each of the columns.
@@ -268,11 +275,11 @@ knn_test<- model.matrix(knn_equation,data = test_data)[, -1 ,drop = FALSE]
 dim(knn_train)
 dim(knn_test)
 
-train_sds[train_sds == 0] <- 1
+
 #To calculate the mean and s.d(Standard deviation) from training data
 train_means <- colMeans(knn_train)
 train_sds <- apply(knn_train,2,sd)
-
+train_sds[train_sds == 0] <- 1
 knn_train <- scale(knn_train,center=train_means,scale = train_sds)
 knn_test <- scale(knn_test,center=train_means,scale = train_sds)
 
@@ -319,3 +326,58 @@ knn_precision
 knn_recall
 knn_f1
 
+#Dropout probabilities-neural networks
+modelnn<- keras_model_sequential()
+x_train <- as.matrix(knn_train)
+x_test <- as.matrix(knn_test)
+y_train <- as.numeric(train_data$Target == "Dropout")
+y_test <- as.numeric(test_data$Target == "Dropout")
+
+dim(x_train)
+dim(x_test)
+
+modelnn |> layer_dense(units = 256, activation = "relu",
+                  input_shape = c(ncol(x_train)))|>
+  layer_dropout(rate = 0.4) |>
+  layer_dense(units = 128, activation = "relu")|>
+  layer_dropout(rate = 0.3) |>
+  layer_dense(units = 1, activation = "sigmoid")
+  summary(modelnn)
+  
+  modelnn |> compile(loss = "binary_crossentropy",
+                      optimizer = optimizer_rmsprop(),
+                      metrics = c("accuracy"))
+  
+system.time( history <- modelnn|> fit(x_train,y_train,epochs = 30,batch_size = 128,validation_split = 0.2)
+ )                                plot(history,smooth = FALSE) 
+
+nn_probabilities <- predict(modelnn,x_test)
+
+nn_predictions <- ifelse(nn_probabilities >=0.5,"Dropout","Graduate")
+
+nn_matrix <- table(Predicted = factor(nn_predictions,levels = c("Graduate","Dropout")),
+                   Actual = factor(test_data$Target,levels = c("Graduate","Dropout")))
+nn_matrix
+nn_accuracy<- mean(nn_predictions == test_data$Target)
+nn_tp <- nn_matrix["Dropout","Dropout"]
+nn_fp<-nn_matrix["Dropout","Graduate"]
+nn_fn <- nn_matrix["Graduate", "Dropout"]
+
+# Calculating Neural Networks precision
+nn_precision <- 
+  nn_tp / (nn_tp + nn_fp)
+
+# recall
+nn_recall <- 
+  nn_tp / (nn_tp + nn_fn)
+
+
+# F1 score
+nn_f1 <- 2 * nn_precision * nn_recall /
+  (nn_precision + nn_recall)
+
+# model performance results
+nn_accuracy
+nn_precision
+nn_recall
+nn_f1
