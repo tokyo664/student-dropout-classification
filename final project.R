@@ -178,7 +178,7 @@ train_data$"Tuition fees up to date"<- factor(train_data$"Tuition fees up to dat
                                 levels = c(0,1) ,
                                 labels = c("No","Yes") )
 str(train_data$"Tuition fees up to date")
-
+table(train_data$"Tuition fees up to date",train_data$"Target")
 round(prop.table(table(train_data$"Tuition fees up to date",train_data$"Target")) * 100, 2)
 
 train_data$"Educational special needs"<- factor(train_data$"Educational special needs",
@@ -199,6 +199,7 @@ course_names<- c("Biofuel Production Technologies","Animation and Multimedia Des
                  "Management (evening attendance)")
 levels(train_data$Course) <- course_names
 levels(test_data$Course)<-course_names
+table(train_data$"Debtor",train_data$"Target")
 round(prop.table(table(train_data$"Debtor",train_data$"Target")) * 100 , 2)
 
 #Attempt to restore values for these four predictors
@@ -264,6 +265,8 @@ reg_model$family
 reg_model$xlevels
 head(student_probabilities)
 head(student_predictions)
+print("GLM Results")
+reg_accuracy
 
 #Knn model
 
@@ -321,6 +324,7 @@ knn_f1 <- 2 * knn_precision * knn_recall /
     (knn_precision + knn_recall)
 
 # model performance results
+print("KNN Results")
 knn_accuracy
 knn_precision
 knn_recall
@@ -377,7 +381,25 @@ nn_f1 <- 2 * nn_precision * nn_recall /
   (nn_precision + nn_recall)
 
 # model performance results
+print("For Neural Network")
 nn_accuracy
 nn_precision
 nn_recall
 nn_f1
+
+#models comparison
+print("GLM Matrix")
+student_matrix
+print("KNN Matrix")
+knn_matrix
+print("Neural Network")
+nn_matrix
+
+#Tuition against dropout
+tuition_percentage <- prop.table(table(train_data$"Tuition fees up to date", train_data$"Target"), 1)* 100
+barplot(tuition_percentage[,"Dropout"],
+        main = "Dropout Rate Given Tuition Fees Status",
+        xlab ="Tuition Fees Paid",
+        ylab = "Dropout Rate Percentage Wise",
+        col = "blue",
+        ylim = c(0,100))
